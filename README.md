@@ -1,36 +1,89 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Mobile-First Employee Attendance, Shift & Overtime Management System
 
-## Getting Started
+A complete, production-ready **Employee Attendance, Shift, Working Hours, Overtime, and Excel Reporting System** built with **Next.js (App Router), TypeScript, Tailwind CSS, MongoDB/Mongoose, and ExcelJS**.
 
-First, run the development server:
+Designed mobile-first for smartphone browsers (iPhone, Android) and responsive desktop browsers for Admin & HR operations.
 
+---
+
+## 🌟 Key Features
+
+### 1. Mobile-First Employee Experience
+- **Simple Flow**: Login → Check In → Work → Check Out.
+- **PIN-Based Authentication**: Secure Employee Number + PIN login (hashed with bcryptjs). No biometric or WebAuthn hassle.
+- **Authoritative Server Time**: Uses `Asia/Colombo` (+05:30) timestamps generated on the server; client device clock manipulation is prevented.
+- **Automatic Shift Detection**:
+  - ☀ **Day Shift**: 07:00 AM → 07:00 PM (12 hours)
+  - 🌙 **Night Shift**: 07:00 PM → 07:00 AM next day (12 hours, seamlessly handles midnight crossing as a single record)
+- **Live Working Timer**: Real-time animated counter showing active elapsed hours & minutes.
+- **State Persistence**: Closing or refreshing the mobile browser retains current working attendance session.
+
+### 2. Overtime & Break Calculation Engine
+- **Automatic Break Deduction**: 1 Hour (60 minutes, configurable) deducted automatically from total elapsed time.
+- **Strict Completed Full-Hour OT Rule**: Only completed full hours count towards OT (`floor` logic).
+  - 30 minutes early/late = `0h OT`
+  - 1 hour early/late = `1h OT`
+  - 1 hour 30 minutes early/late = `1h OT`
+  - 2 hours 45 minutes = `2h OT`
+- **Early OT & Late OT**: Calculated independently from shift boundaries (`Early OT + Late OT = Total OT`).
+- **No Approval Workflow Required**: Overtime is computed automatically.
+
+### 3. Dual Excel Export Formats
+1. **Company Original Format**:
+   - `Date | Shift (Day/Night) | Employee | In time | Out time | Working Hrs`
+   - Summary: Working Hours, Days Worked, Shift counts.
+2. **Enhanced Attendance + OT Format**:
+   - `Date | Shift | Employee | In Time | Out Time | Elapsed Time | Break | Normal Working Hours | OT Hours | Net Working Hours | Status`
+   - Comprehensive summary: Total Working Hours, Total OT, Total Break time, Day/Night breakdown.
+
+### 4. Excel Import Engine
+- Bulk upload historical attendance sheets in company Excel format.
+- Automatically resolves next-day night shifts (`19:00 → 07:00`).
+- Validates rows, checks duplicates, and provides an interactive preview before committing to database.
+
+### 5. Full Admin & HR Management Suite
+- Real-time Dashboard with live attendance metrics.
+- One-click Manual Attendance Correction with automatic recalculation of working and OT hours.
+- Employee Directory (Add, Edit, Disable/Enable, Reset PIN).
+- Company Attendance & Shift Settings.
+- Immutable Audit Logs.
+
+---
+
+## 🚀 Quick Start
+
+### 1. Install Dependencies
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### 2. Run Development Server
+```bash
+npm run dev
+```
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Open [http://localhost:3000](http://localhost:3000) on your browser or mobile phone.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 3. Default Demo Accounts
+| Role | Employee Number | Default PIN | Name |
+| :--- | :--- | :--- | :--- |
+| **Employee** | `828` | `1234` | KD Chathuranga |
+| **Admin / HR** | `101` | `admin123` | HR Admin Manager |
+| **Employee** | `412` | `1234` | Sarah Jenkins |
 
-## Learn More
+---
 
-To learn more about Next.js, take a look at the following resources:
+## 🧪 Automated Test Suite
+Verify all 20+ shift boundaries, midnight crossing, early OT, late OT, and break deduction rules:
+```bash
+npx tsx tests/calculation.test.ts
+```
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+---
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## 📱 Mobile Screen Viewports Supported
+- iPhone SE / 13 mini: `375 × 667`
+- iPhone 14 / 15 / 16: `390 × 844`
+- iPhone 14 / 15 Pro Max: `430 × 932`
+- Android standard: `360 × 800`, `412 × 915`
+- Desktop & Tablets: 1024px+ responsive Admin Console
