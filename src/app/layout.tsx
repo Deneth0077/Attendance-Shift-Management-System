@@ -4,10 +4,15 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "Attendance Portal | Shift & Overtime Management System",
   description: "Mobile-first Employee Attendance, Shift, Working Hours and Overtime Management System",
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: "/favicon.svg",
+    apple: "/icons/icon.svg",
+  },
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
-    title: "Attendance Portal",
+    title: "Attendance",
   },
 };
 
