@@ -2,7 +2,8 @@ import { AttendanceCalculationResult, AttendanceStatus, ShiftType } from '@/type
 import { getShiftBoundaries, determineShiftAndBoundaries } from './shift';
 
 export interface CalculationOptions {
-  breakDurationMinutes?: number; // default 60
+  breakDurationMinutes?: number; // default 60 (1 hour meal break)
+  normalWorkingMinutes?: number; // default 480 (8 hours normal shift)
   attendanceDate?: string;
   shift?: ShiftType;
 }
@@ -61,6 +62,11 @@ export function calculateOvertime(
 
 /**
  * Complete Attendance calculation engine
+ * Standard Shift Rule:
+ * - 8 Normal Working Hours (480 minutes)
+ * - 1 Hour Meal Break Deduction (60 minutes) when working OT / long shift
+ * - Remaining completed hours count as Overtime (OT)
+ * Example: 12 Hours total presence = 8 Normal Hours + 1 Hour Meal Break + 3 Hours OT
  */
 export function calculateAttendanceRecord(
   checkInInput: Date | string,
@@ -70,7 +76,8 @@ export function calculateAttendanceRecord(
   const checkIn = typeof checkInInput === 'string' ? new Date(checkInInput) : checkInInput;
   const checkOut = checkOutInput ? (typeof checkOutInput === 'string' ? new Date(checkOutInput) : checkOutInput) : undefined;
   
-  const breakMinutes = options.breakDurationMinutes !== undefined ? options.breakDurationMinutes : 60;
+  const targetNormalMinutes = options.normalWorkingMinutes !== undefined ? options.normalWorkingMinutes : 480; // 8 hours
+  const targetBreakMinutes = options.breakDurationMinutes !== undefined ? options.breakDurationMinutes : 60; // 1 hour meal break
 
   let shift: ShiftType;
   let attendanceDate: string;
@@ -112,14 +119,41 @@ export function calculateAttendanceRecord(
   // Elapsed duration in minutes
   const rawElapsedMinutes = Math.max(0, Math.floor((checkOut.getTime() - checkIn.getTime()) / (1000 * 60)));
 
-  // Net working time = max(0, elapsed - break)
-  const netWorkingMinutes = Math.max(0, rawElapsedMinutes - breakMinutes);
+  let normalWorkingMinutes = 0;
+  let breakMinutes = 0;
+  let rawOtMinutes = 0;
 
-  // OT calculation
-  const ot = calculateOvertime(checkIn, checkOut, shiftStartTime, shiftEndTime);
+  if (rawElapsedMinutes <= targetNormalMinutes) {
+    // Under or equal to 8 hours
+    normalWorkingMinutes = rawElapsedMinutes;
+    breakMinutes = 0;
+    rawOtMinutes = 0;
+  } else if (rawElapsedMinutes <= targetNormalMinutes + targetBreakMinutes) {
+    // Between 8 hours and 9 hours (e.g. 8.5 hours)
+    normalWorkingMinutes = targetNormalMinutes;
+    breakMinutes = rawElapsedMinutes - targetNormalMinutes;
+    rawOtMinutes = 0;
+  } else {
+    // Over 9 hours (e.g. 12 hours)
+    normalWorkingMinutes = targetNormalMinutes; // 480 mins (8 hours)
+    breakMinutes = targetBreakMinutes; // 60 mins (1 hour)
+    rawOtMinutes = rawElapsedMinutes - targetNormalMinutes - targetBreakMinutes; // e.g. 720 - 480 - 60 = 180 mins (3 hours)
+  }
 
-  // Normal Working Minutes (Net working minutes minus Overtime, or up to the 11h standard shift length)
-  const normalWorkingMinutes = Math.max(0, netWorkingMinutes - ot.totalOtMinutes);
+  // Completed full hours rule for OT
+  const completedOtHours = Math.floor(rawOtMinutes / 60);
+  const otMinutes = completedOtHours * 60;
+
+  // Early OT vs Late OT breakdown
+  const inMillis = checkIn.getTime();
+  const startMillis = shiftStartTime.getTime();
+  const rawEarlyMinutes = inMillis < startMillis ? Math.floor((startMillis - inMillis) / (1000 * 60)) : 0;
+  const earlyOtHours = Math.min(completedOtHours, Math.floor(rawEarlyMinutes / 60));
+  const earlyOtMinutes = earlyOtHours * 60;
+  const lateOtMinutes = Math.max(0, otMinutes - earlyOtMinutes);
+
+  // Net working minutes = Normal working + OT
+  const netWorkingMinutes = normalWorkingMinutes + otMinutes;
 
   const status: AttendanceStatus = 'COMPLETED';
 
@@ -132,9 +166,9 @@ export function calculateAttendanceRecord(
     breakMinutes,
     workingMinutes: netWorkingMinutes,
     normalWorkingMinutes,
-    earlyOtMinutes: ot.earlyOtMinutes,
-    lateOtMinutes: ot.lateOtMinutes,
-    otMinutes: ot.totalOtMinutes,
+    earlyOtMinutes,
+    lateOtMinutes,
+    otMinutes,
     status,
   };
 }
